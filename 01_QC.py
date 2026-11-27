@@ -60,4 +60,3 @@ adata_filter = ov.pp.qc(
 # Filters applicated.
 # Total cell filtered out with this last --mode mads QC (and its     chosen options): 72837
 # Cells retained after scrublet and mads filtering: 342453, 73119 removed.
-#
