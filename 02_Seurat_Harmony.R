@@ -94,4 +94,3 @@ p_density <- ggplot(umap_df, aes(UMAP_1, UMAP_2)) +
 print(p_umap)
 print(p_markers)
 print(p_density)
-
