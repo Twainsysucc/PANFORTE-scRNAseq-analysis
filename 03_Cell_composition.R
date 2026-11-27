@@ -3,7 +3,6 @@
 library(Seurat)
 library(dplyr)
 library(speckle)
-
 seu <- readRDS("data/processed_seurat.rds")
 
 meta <- seu[[]] %>%
