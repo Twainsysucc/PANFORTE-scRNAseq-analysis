@@ -193,6 +193,56 @@ print(p_trajectory_noncr)
 
 library(CellChat)
 
+cc_meta <- seu[[]][, c("cell_type", "cell_state", "response"), drop = FALSE]
+keep <- cc_meta$response %in% c("CR", "non-CR") &
+  !is.na(cc_meta$cell_type) &
+  (cc_meta$cell_type != "CD4" | cc_meta$cell_state %in% "CD4 Tn")
+cc_meta <- cc_meta[keep, , drop = FALSE]
+cc_meta$cellchat_group <- as.character(cc_meta$cell_type)
+cc_meta$cellchat_group[cc_meta$cell_type == "CD4"] <- "CD4 Tn"
+
+cc_seu <- subset(seu, cells = rownames(cc_meta))
+rna <- cc_seu[["RNA"]]
+cc_counts <- SeuratObject::LayerData(rna, layer = "counts")
+cc_expression <- Seurat::NormalizeData(
+  cc_counts,
+  normalization.method = "LogNormalize",
+  scale.factor = 10000,
+  verbose = FALSE
+)
+cc_meta <- cc_meta[colnames(cc_expression), , drop = FALSE]
+
+fit_cellchat_group <- function(response_group) {
+  md <- cc_meta[cc_meta$response == response_group, , drop = FALSE]
+  md$cellchat_group <- factor(md$cellchat_group)
+  expr <- cc_expression[, rownames(md), drop = FALSE]
+  cc <- CellChat::createCellChat(
+    object = expr,
+    meta = md,
+    group.by = "cellchat_group"
+  )
+  cc@DB <- CellChat::CellChatDB.human
+  cc <- CellChat::subsetData(cc)
+  cc <- CellChat::identifyOverExpressedGenes(cc)
+  cc <- CellChat::identifyOverExpressedInteractions(cc)
+  cc <- CellChat::computeCommunProb(cc, population.size = FALSE)
+  cc <- CellChat::filterCommunication(cc, min.cells = 10)
+  cc <- CellChat::computeCommunProbPathway(cc)
+  cc <- CellChat::aggregateNet(cc)
+  cc
+}
+
+cellchat_models <- list(
+  CR       = fit_cellchat_group("CR"),
+  `non-CR` = fit_cellchat_group("non-CR")
+)
+
+cellchat_comparison <- CellChat::mergeCellChat(
+  cellchat_models,
+  add.names = names(cellchat_models),
+  cell.prefix = TRUE
+)
+
 response_colors <- c(
   "CR" = "#2d83aa",
   "non-CR" = "#bc3a45"
