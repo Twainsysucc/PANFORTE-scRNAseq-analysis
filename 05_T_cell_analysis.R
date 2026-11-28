@@ -76,6 +76,70 @@ print(p_roe)
 library(monocle)
 library(ggplot2)
 
+cell_state_colors <- c(
+  "CD8 Tn"        = "#f3afaa",
+  "CD8 Tem"       = "#c7e2c0",
+  "CD8 Temra/eff" = "#afc8dd"
+)
+cd8_meta <- seu[[]]
+cd8_meta <- cd8_meta[
+  cd8_meta$cell_type %in% "CD8" &
+    cd8_meta$cell_state %in% names(cell_state_colors) &
+    cd8_meta$response %in% c("CR", "non-CR"),
+  c("cell_state", "response"),
+  drop = FALSE
+]
+cd8 <- subset(seu, cells = rownames(cd8_meta))
+rna <- cd8[["RNA"]]
+if (inherits(rna, "Assay5")) {
+  rna <- SeuratObject::JoinLayers(rna, layers = "counts", new = "counts")
+}
+counts <- SeuratObject::LayerData(rna, layer = "counts")
+counts <- methods::as(counts, "dgCMatrix")
+cd8_meta <- cd8_meta[colnames(counts), , drop = FALSE]
+gene_meta <- data.frame(
+  gene_short_name = rownames(counts),
+  row.names = rownames(counts)
+)
+trajectory_cds <- monocle::newCellDataSet(
+  counts,
+  phenoData = methods::new("AnnotatedDataFrame", data = cd8_meta),
+  featureData = methods::new("AnnotatedDataFrame", data = gene_meta),
+  expressionFamily = VGAM::negbinomial.size(),
+  lowerDetectionLimit = 0.5
+)
+trajectory_cds <- estimateSizeFactors(trajectory_cds)
+trajectory_cds <- estimateDispersions(trajectory_cds)
+trajectory_cds <- monocle::detectGenes(trajectory_cds, min_expr = 0.1)
+disp <- monocle::dispersionTable(trajectory_cds)
+ordering_genes <- with(
+  disp,
+  gene_id[which(mean_expression >= 0.1 & dispersion_empirical >= dispersion_fit)]
+)
+expressed <- Biobase::fData(trajectory_cds)$num_cells_expressed >= 10
+trajectory_cds <- trajectory_cds[expressed, ]
+trajectory_cds <- monocle::setOrderingFilter(
+  trajectory_cds,
+  intersect(rownames(trajectory_cds), ordering_genes)
+)
+trajectory_cds <- monocle::reduceDimension(
+  trajectory_cds,
+  max_components = 2,
+  reduction_method = "DDRTree"
+)
+trajectory_cds <- monocle::orderCells(trajectory_cds)
+coords <- t(monocle::reducedDimS(trajectory_cds))
+cell_info <- Biobase::pData(trajectory_cds)[rownames(coords), , drop = FALSE]
+
+trajectory_df <- data.frame(
+  cell_id    = rownames(coords),
+  x          = coords[, 1],
+  y          = coords[, 2],
+  cell_state = cell_info$cell_state,
+  response   = cell_info$response,
+  pseudotime = cell_info$Pseudotime
+)
+
 base_trajectory <- monocle::plot_cell_trajectory(
   trajectory_cds,
   show_branch_points = TRUE,
