@@ -175,7 +175,6 @@ if (length(available_pathways) > 0) {
     do.stat = TRUE,
     comparison = c(1, 2)
   )
-
   p_outgoing <- netVisual_bubble(
     cellchat_merged,
     sources.use = "CD4",
@@ -183,7 +182,6 @@ if (length(available_pathways) > 0) {
     comparison = c(1, 2),
     angle.x = 45
   )
-
   p_incoming <- netVisual_bubble(
     cellchat_merged,
     targets.use = "CD4",
