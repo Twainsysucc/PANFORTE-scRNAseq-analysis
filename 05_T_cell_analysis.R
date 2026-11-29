@@ -273,6 +273,48 @@ print(p_signaling_flow)
 # CellChat: outgoing network from CD4 Tn cells
 # ------------------------------------------------------------
 
+network_meta <- cc_meta[
+  colnames(cc_expression),
+  c("cellchat_group", "response"),
+  drop = FALSE
+]
+network_meta$cellchat_group <- factor(network_meta$cellchat_group)
+cellchat_network <- CellChat::createCellChat(
+  object = cc_expression,
+  meta = network_meta,
+  group.by = "cellchat_group"
+)
+
+cellchat_network@DB <- CellChat::CellChatDB.human
+cellchat_network <- CellChat::subsetData(cellchat_network)
+cellchat_network <- CellChat::identifyOverExpressedGenes(cellchat_network)
+cellchat_network <- CellChat::identifyOverExpressedInteractions(cellchat_network)
+cellchat_network <- CellChat::computeCommunProb(
+  cellchat_network,
+  population.size = FALSE
+)
+cellchat_network <- CellChat::computeCommunProbPathway(cellchat_network)
+cellchat_network <- CellChat::filterCommunication(
+  cellchat_network,
+  min.cells = 10
+)
+cellchat_network <- CellChat::aggregateNet(cellchat_network)
+
+cell_type_colors <- c(
+  "Epithelial"      = "#ed7c6f",
+  "Endothelial"     = "#3767a4",
+  "CD4 Tn"          = "#219673",
+  "CD8"             = "#f5bb83",
+  "Innate lymphoid" = "#6f6ba9",
+  "B cells"         = "#d985b4",
+  "DC"              = "#e6716a",
+  "Macrophage"      = "#8e4b98",
+  "Mono"            = "#666666",
+  "Fibroblast"      = "#acd16a",
+  "Mast cells"      = "#d52f80"
+)
+cell_order <- names(cell_type_colors)
+
 source_cell <- "CD4 Tn"
 network_title <- "CD4 Tn outgoing signaling"
 
