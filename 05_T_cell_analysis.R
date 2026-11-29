@@ -367,21 +367,119 @@ CellChat::netVisual_circle(
 # ssGSEA signature scoring and heatmap
 # ------------------------------------------------------------
 
-signature_heatmap <- ComplexHeatmap::Heatmap(
-  heatmap_matrix,
-  name = "Scaled score",
-  col = circlize::colorRamp2(
-    c(-2, 0, 2),
-    c("#5bacdb", "white", "#ea7fa3")
-  ),
-  cluster_rows = FALSE,
-  cluster_columns = FALSE,
-  cluster_row_slices = FALSE,
-  show_row_dend = FALSE,
-  show_column_dend = FALSE,
-  row_split = row_categories,
-  row_order = seq_len(nrow(heatmap_matrix)),
-  rect_gp = grid::gpar(col = "black", lwd = 1)
-)
+library(GSVA)
+library(ComplexHeatmap)
+library(circlize)
 
-ComplexHeatmap::draw(signature_heatmap)
+meta <- seu[[]]
+if ("celltype" %in% colnames(meta)) {
+  scoring_cells <- rownames(meta)[meta$manual_celltype %in% "T/I/NK"]
+} else {
+  scoring_cells <- rownames(meta)[
+    meta$cell_type %in% c("CD4", "CD8")
+  ]
+}
+t_seu <- subset(seu, cells = scoring_cells)
+rna <- t_seu[["RNA"]]
+rna <- SeuratObject::JoinLayers(rna, layers = "counts", new = "counts")
+counts <- SeuratObject::LayerData(rna, layer = "counts")
+
+marker_file <- file.path("Pan-cancer T cell atlas links markers.xlsx")
+marker_table <- openxlsx::read.xlsx(marker_file, sheet = 1, check.names = FALSE)
+gene_sets <- lapply(marker_table, function(x) {
+  genes <- trimws(as.character(x))
+  genes <- genes[!is.na(genes) & nzchar(genes)]
+  intersect(genes, rownames(counts))
+})
+gene_sets <- gene_sets[lengths(gene_sets) > 0]
+panel_signatures <- list(
+  "Naive"                  = "Naive",
+  "Activation"             = c("Activation", "Activation/Effector function"),
+  "Exhaustion"             = "Exhaustion",
+  "Pro-apoptosis"          = "Pro-apoptosis",
+  "Anti-apoptosis"         = "Anti-apoptosis",
+  "TCR signaling"          = "TCR signaling",
+  "Cytotoxicity"           = "Cytotoxicity",
+  "Stress response"        = "Stress response",
+  "Adhesion"               = "Adhesion",
+  "Costimulatory molecules" = "Costimulatory molecules"
+)
+name_key <- function(x) gsub("[^a-z0-9]", "", tolower(x))
+sheet_keys <- name_key(names(gene_sets))
+panel_rows <- vapply(names(panel_signatures), function(label) {
+  hit <- which(sheet_keys %in% name_key(panel_signatures[[label]]))
+  if (length(hit) != 1L) {
+    stop("Check the CD4 marker-sheet column and its matched genes for: ", label)
+  }
+  names(gene_sets)[hit]
+}, character(1))
+expr <- as.matrix(counts)
+if ("ssgseaParam" %in% getNamespaceExports("GSVA")) {
+  param <- GSVA::ssgseaParam(
+    exprData = expr,
+    geneSets = gene_sets,
+    alpha = 0.25,
+    normalize = TRUE
+  )
+  signature_scores <- GSVA::gsva(param, verbose = FALSE)
+} else {
+  signature_scores <- GSVA::gsva(
+    expr,
+    gene_sets,
+    method = "ssgsea",
+    kcdf = "Gaussian",
+    tau = 0.25,
+    ssgsea.norm = TRUE,
+    verbose = FALSE
+  )
+}
+score_meta <- meta[colnames(signature_scores), , drop = FALSE]
+response_groups <- c("CR", "non-CR")
+group_means <- vapply(response_groups, function(group) {
+  cells <- rownames(score_meta)[
+    score_meta$cell_type %in% "CD4" & score_meta$response %in% group
+  ]
+  if (!length(cells)) stop("No CD4 cells found for response group: ", group)
+  rowMeans(signature_scores[, cells, drop = FALSE], na.rm = TRUE)
+}, numeric(nrow(signature_scores)))
+rownames(group_means) <- rownames(signature_scores)
+
+row_scaled <- t(scale(t(group_means)))
+scaled_scores <- scale(row_scaled)
+heatmap_matrix <- scaled_scores[unname(panel_rows), response_groups, drop = FALSE]
+rownames(heatmap_matrix) <- names(panel_rows)
+score_colors <- circlize::colorRamp2(
+  c(-2, 0, 2),
+  c("#5bacdb", "white", "#ea7fa3")
+)
+draw_signature_block <- function(mat, legend_name, label_side, show_legend) {
+  ComplexHeatmap::Heatmap(
+    mat,
+    name = legend_name,
+    col = score_colors,
+    cluster_rows = FALSE,
+    cluster_columns = FALSE,
+    row_names_side = label_side,
+    column_names_rot = 45,
+    show_heatmap_legend = show_legend,
+    heatmap_legend_param = list(
+      title = "Signature score",
+      direction = "horizontal",
+      at = c(-2, 0, 2)
+    ),
+    rect_gp = grid::gpar(col = "black", lwd = 1)
+  )
+}
+left_block <- draw_signature_block(
+  heatmap_matrix[1:5, , drop = FALSE],
+  "Signature score", "left", TRUE
+)
+right_block <- draw_signature_block(
+  heatmap_matrix[6:10, , drop = FALSE],
+  "Signature score (right)", "right", FALSE
+)
+ComplexHeatmap::draw(
+  left_block + right_block,
+  heatmap_legend_side = "top",
+  ht_gap = grid::unit(3, "mm")
+)
