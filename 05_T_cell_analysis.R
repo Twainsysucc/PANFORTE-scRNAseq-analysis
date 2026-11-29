@@ -373,7 +373,7 @@ library(circlize)
 
 meta <- seu[[]]
 if ("celltype" %in% colnames(meta)) {
-  scoring_cells <- rownames(meta)[meta$manual_celltype %in% "T/I/NK"]
+  scoring_cells <- rownames(meta)[meta$celltype %in% "T/I/NK"]
 } else {
   scoring_cells <- rownames(meta)[
     meta$cell_type %in% c("CD4", "CD8")
