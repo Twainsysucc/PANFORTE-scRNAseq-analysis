@@ -22,7 +22,7 @@ The computational analyses include:
 
 # Data availability
 
-The sequencing data are deposited in the China National GeneBank DataBase (CNGBdb) under accession number CNP0009362. The project record is publicly accessible, and access to the processed single-cell RNA sequencing data can be requested through CNGBdb in accordance with the repository’s data access procedures.
+The processed single-cell RNA sequencing gene expression matrix and accompanying cell-level metadata from 48 pretreatment rectal tumor samples in the PANFORTE trial have been deposited in OMIX at the China National Center for Bioinformation under accession OMIX024174 (BioProject PRJCA081655). The dataset comprises 229,437 cells. Access to the files is controlled and may be requested through OMIX.
 
 # Software
 
