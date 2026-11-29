@@ -384,6 +384,10 @@ rna <- t_seu[["RNA"]]
 rna <- SeuratObject::JoinLayers(rna, layers = "counts", new = "counts")
 counts <- SeuratObject::LayerData(rna, layer = "counts")
 
+# CD4 T-cell functional gene signatures used for ssGSEA were derived from
+# "Pan-cancer T cell atlas links a cellular stress response state to immunotherapy resistance." Nature Medicine 29, 1550–1562 (2023).
+# https://doi.org/10.1038/s41591-023-02371-y
+
 marker_file <- file.path("Pan-cancer T cell atlas links markers.xlsx")
 marker_table <- openxlsx::read.xlsx(marker_file, sheet = 1, check.names = FALSE)
 gene_sets <- lapply(marker_table, function(x) {
